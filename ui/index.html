@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini-MCP Architecture Graph</title>
+  <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(17, 24, 39, 0.88);
+      --panel-strong: rgba(15, 23, 42, 0.96);
+      --panel-soft: rgba(30, 41, 59, 0.7);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-2: #22d3ee;
+      --success: #34d399;
+      --warn: #f59e0b;
+      --semantic: #c084fc;
+      --shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+      --radius: 18px;
+      --radius-sm: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at top left, rgba(34, 211, 238, 0.08), transparent 28%),
+        radial-gradient(circle at top right, rgba(96, 165, 250, 0.08), transparent 24%),
+        linear-gradient(180deg, #09101e 0%, #0b1020 100%);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(7, 12, 24, 0.78);
+      backdrop-filter: blur(18px);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 10px 8px 14px;
+      min-width: min(500px, 55vw);
+      box-shadow: var(--shadow);
+    }
+
+    .input-wrap input {
+      flex: 1;
+      min-width: 140px;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .input-wrap input::placeholder {
+      color: #64748b;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: 160ms ease;
+      color: var(--text);
+      background: var(--panel-soft);
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #0891b2);
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.3);
+    }
+
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.9);
+      border-color: var(--border);
+    }
+
+    .statusbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 22px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      background: rgba(10, 15, 28, 0.74);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--success);
+      box-shadow: 0 0 14px rgba(52, 211, 153, 0.7);
+      flex: 0 0 auto;
+    }
+
+    .main {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    #graph {
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      box-shadow: var(--shadow);
+    }
+
+    .floating {
+      position: absolute;
+      z-index: 20;
+    }
+
+    .legend {
+      left: 18px;
+      bottom: 18px;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      min-width: 220px;
+    }
+
+    .legend h3,
+    .details h3,
+    .stats h3 {
+      margin: 0 0 10px 0;
+      font-size: 0.88rem;
+      color: #dbeafe;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 8px;
+    }
+
+    .sample-node {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 12px rgba(96, 165, 250, 0.45);
+      flex: 0 0 auto;
+    }
+
+    .sample-node.secondary {
+      background: var(--warn);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+    }
+
+    .sample-line {
+      width: 26px;
+      height: 0;
+      border-top: 2px solid rgba(148, 163, 184, 0.8);
+      position: relative;
+      flex: 0 0 auto;
+    }
+
+    .sample-line.semantic {
+      border-top-color: rgba(192, 132, 252, 0.9);
+      border-top-style: solid;
+    }
+
+    .sample-line::after {
+      content: "";
+      position: absolute;
+      right: -1px;
+      top: -5px;
+      border-left: 7px solid currentColor;
+      border-top: 5px solid transparent;
+      border-bottom: 5px solid transparent;
+      color: inherit;
+    }
+
+    .sample-line.structural {
+      color: rgba(148, 163, 184, 0.8);
+    }
+
+    .sample-line.semantic {
+      color: rgba(192, 132, 252, 0.9);
+    }
+
+    .details {
+      top: 18px;
+      right: 18px;
+      width: min(360px, calc(100vw - 36px));
+      border-radius: var(--radius);
+      padding: 18px;
+      display: none;
+    }
+
+    .details .label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 14px;
+      margin-bottom: 6px;
+    }
+
+    .details .value {
+      color: var(--text);
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .details .type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      padding: 7px 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      color: #c4b5fd;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    .stats {
+      top: 18px;
+      left: 18px;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      min-width: 210px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(72px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .stat-card {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .stat-number {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .stat-label {
+      margin-top: 4px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(9, 14, 26, 0.72);
+      backdrop-filter: blur(8px);
+    }
+
+    .empty-card {
+      max-width: 620px;
+      width: 100%;
+      padding: 28px;
+      border-radius: 24px;
+      text-align: center;
+    }
+
+    .empty-icon {
+      font-size: 3rem;
+      margin-bottom: 14px;
+    }
+
+    .empty-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .empty-text {
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    @media (max-width: 900px) {
+      .topbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .controls {
+        justify-content: stretch;
+      }
+
+      .input-wrap {
+        min-width: 0;
+        width: 100%;
+      }
+
+      .stats {
+        top: auto;
+        bottom: 18px;
+        left: 18px;
+      }
+
+      .legend {
+        display: none;
+      }
+
+      .details {
+        width: min(360px, calc(100vw - 24px));
+        right: 12px;
+        top: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Gemini-MCP Architecture Graph</h1>
+      <p>Stable dependency map with weighted directional relationships</p>
+    </div>
+
+    <div class="controls">
+      <div class="input-wrap">
+        <input
+          type="text"
+          id="projectPath"
+          placeholder="Enter project path, e.g. /home/user/my-project"
+        />
+      </div>
+      <button class="btn-primary" id="loadBtn">Load Project</button>
+      <button class="btn-secondary" id="refreshBtn">Refresh</button>
+      <button class="btn-secondary" id="fitBtn">Fit</button>
+    </div>
+  </header>
+
+  <div class="statusbar">
+    <div class="status-pill">
+      <span class="dot"></span>
+      <span>Current DB: <strong id="current-db-path">...</strong></span>
+    </div>
+    <div id="graph-status">Ready</div>
+  </div>
+
+  <main class="main">
+    <div id="graph"></div>
+
+    <div class="floating glass stats">
+      <h3>Overview</h3>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-number" id="stat-nodes">0</div>
+          <div class="stat-label">Nodes</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="stat-edges">0</div>
+          <div class="stat-label">Edges</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="stat-structural">0</div>
+          <div class="stat-label">Structural</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="stat-semantic">0</div>
+          <div class="stat-label">Semantic</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="floating glass details" id="details">
+      <h3>Node Details</h3>
+      <div class="value" id="node-name" style="font-size: 1.08rem; font-weight: 700;">Select a node</div>
+      <div class="type-badge" id="node-type-badge">UNKNOWN</div>
+
+      <div class="label">Path</div>
+      <div class="value" id="node-path">—</div>
+
+      <div class="label">Signature</div>
+      <div class="value" id="node-signature">—</div>
+    </div>
+
+    <div class="floating glass legend">
+      <h3>Legend</h3>
+      <div class="legend-row">
+        <span class="sample-node"></span>
+        <span>File / normal node</span>
+      </div>
+      <div class="legend-row">
+        <span class="sample-node secondary"></span>
+        <span>High-connectivity node</span>
+      </div>
+      <div class="legend-row">
+        <span class="sample-line structural"></span>
+        <span>Structural link</span>
+      </div>
+      <div class="legend-row">
+        <span class="sample-line semantic"></span>
+        <span>Semantic link</span>
+      </div>
+      <div class="legend-row" style="align-items: flex-start;">
+        <span style="width: 26px; display: inline-block;"></span>
+        <span>Stronger links use thicker lines and larger arrowheads</span>
+      </div>
+    </div>
+
+    <div class="empty-state" id="emptyState">
+      <div class="empty-card glass">
+        <div class="empty-icon">✦</div>
+        <div class="empty-title" id="emptyTitle">No Graph Data</div>
+        <div class="empty-text" id="emptyText">Nothing to render yet.</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let network = null;
+    let frozen = false;
+
+    const els = {
+      graph: document.getElementById("graph"),
+      currentDbPath: document.getElementById("current-db-path"),
+      graphStatus: document.getElementById("graph-status"),
+      emptyState: document.getElementById("emptyState"),
+      emptyTitle: document.getElementById("emptyTitle"),
+      emptyText: document.getElementById("emptyText"),
+      details: document.getElementById("details"),
+      nodeName: document.getElementById("node-name"),
+      nodeTypeBadge: document.getElementById("node-type-badge"),
+      nodePath: document.getElementById("node-path"),
+      nodeSignature: document.getElementById("node-signature"),
+      statNodes: document.getElementById("stat-nodes"),
+      statEdges: document.getElementById("stat-edges"),
+      statStructural: document.getElementById("stat-structural"),
+      statSemantic: document.getElementById("stat-semantic"),
+      projectPath: document.getElementById("projectPath"),
+      loadBtn: document.getElementById("loadBtn"),
+      refreshBtn: document.getElementById("refreshBtn"),
+      fitBtn: document.getElementById("fitBtn"),
+    };
+
+    function setStatus(text) {
+      els.graphStatus.textContent = text;
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function showEmptyState(title, text) {
+      els.emptyTitle.textContent = title || "No Graph Data";
+      els.emptyText.textContent = text || "Nothing to render yet.";
+      els.emptyState.style.display = "flex";
+
+      if (network) {
+        network.destroy();
+        network = null;
+      }
+
+      els.details.style.display = "none";
+      updateStats([], []);
+      setStatus("Waiting for graph data");
+    }
+
+    function hideEmptyState() {
+      els.emptyState.style.display = "none";
+    }
+
+    function updateStats(nodes, edges) {
+      const structural = edges.filter((e) => e.rel_type !== "semantic").length;
+      const semantic = edges.filter((e) => e.rel_type === "semantic").length;
+
+      els.statNodes.textContent = nodes.length;
+      els.statEdges.textContent = edges.length;
+      els.statStructural.textContent = structural;
+      els.statSemantic.textContent = semantic;
+    }
+
+    async function fetchData() {
+      setStatus("Checking project status...");
+
+      try {
+        const statusResp = await fetch("/api/status");
+        const status = await statusResp.json();
+
+        els.currentDbPath.textContent = status.db_path || "...";
+
+        if (status.status === "no_db") {
+          showEmptyState("Database not found", status.hint || "No database is available for this project.");
+          return;
+        }
+
+        if (status.status === "empty") {
+          showEmptyState("Graph is empty", status.hint || "Run the architecture mapping first.");
+          return;
+        }
+
+        setStatus("Loading graph...");
+        const response = await fetch("/api/graph");
+        const data = await response.json();
+
+        if (data.error && (!data.nodes || data.nodes.length === 0)) {
+          showEmptyState("Graph load failed", data.error);
+          return;
+        }
+
+        if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
+          showEmptyState("Invalid graph response", "The API did not return a valid nodes/edges payload.");
+          return;
+        }
+
+        hideEmptyState();
+        updateStats(data.nodes, data.edges);
+        draw(data);
+      } catch (error) {
+        console.error(error);
+        showEmptyState("Connection failed", error.message || "Could not fetch graph data.");
+      }
+    }
+
+    async function setPath() {
+      const path = els.projectPath.value.trim();
+
+      if (!path) {
+        alert("Please enter a project path.");
+        return;
+      }
+
+      setStatus("Updating project path...");
+
+      try {
+        const response = await fetch("/api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ project_path: path }),
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          alert("Error: " + (result.detail || "Unknown error"));
+          setStatus("Failed to update path");
+          return;
+        }
+
+        setStatus("Project path updated");
+        await fetchData();
+      } catch (error) {
+        console.error(error);
+        alert("Request failed: " + error.message);
+        setStatus("Failed to update path");
+      }
+    }
+
+    function computeNodeMetrics(rawNodes, rawEdges) {
+      const incoming = {};
+      const outgoing = {};
+      const total = {};
+
+      for (const edge of rawEdges) {
+        incoming[edge.target_id] = (incoming[edge.target_id] || 0) + 1;
+        outgoing[edge.source_id] = (outgoing[edge.source_id] || 0) + 1;
+        total[edge.source_id] = (total[edge.source_id] || 0) + 1;
+        total[edge.target_id] = (total[edge.target_id] || 0) + 1;
+      }
+
+      return rawNodes.map((node) => {
+        const inCount = incoming[node.id] || 0;
+        const outCount = outgoing[node.id] || 0;
+        const totalCount = total[node.id] || 0;
+        const emphasis = clamp(totalCount, 0, 12);
+
+        const isHot = totalCount >= 5;
+        const size = 22 + emphasis * 2.6;
+
+        return {
+          id: node.id,
+          label: node.name,
+          value: size,
+          size,
+          shape: "dot",
+          borderWidth: isHot ? 2.5 : 2,
+          color: isHot
+            ? {
+                background: "#f59e0b",
+                border: "#fcd34d",
+                highlight: { background: "#fbbf24", border: "#fde68a" },
+                hover: { background: "#fbbf24", border: "#fde68a" },
+              }
+            : {
+                background: "#38bdf8",
+                border: "#93c5fd",
+                highlight: { background: "#60a5fa", border: "#bfdbfe" },
+                hover: { background: "#60a5fa", border: "#bfdbfe" },
+              },
+          font: {
+            color: "#f8fafc",
+            size: clamp(13 + Math.floor(emphasis * 0.35), 13, 18),
+            face: "Inter, Segoe UI, sans-serif",
+            strokeWidth: 4,
+            strokeColor: "rgba(11,16,32,0.95)",
+          },
+          shadow: {
+            enabled: true,
+            color: isHot ? "rgba(245,158,11,0.35)" : "rgba(56,189,248,0.28)",
+            size: 18,
+            x: 0,
+            y: 6,
+          },
+          title: `${node.path || ""}\nIncoming: ${inCount} • Outgoing: ${outCount}`,
+          data: {
+            ...node,
+            inCount,
+            outCount,
+            totalCount,
+          },
+        };
+      });
+    }
+
+    function computeEdgeStyle(edge) {
+      const isSemantic = edge.rel_type === "semantic";
+      const rawWeight = typeof edge.weight === "number" ? edge.weight : 0.5;
+
+      const strength = isSemantic
+        ? clamp(rawWeight, 0.08, 1)
+        : clamp(rawWeight || 0.65, 0.2, 1);
+
+      const width = isSemantic
+        ? 1.4 + strength * 5.2
+        : 1.8 + strength * 3.2;
+
+      const opacity = isSemantic
+        ? 0.22 + strength * 0.48
+        : 0.26 + strength * 0.42;
+
+      const color = isSemantic
+        ? `rgba(192,132,252,${opacity})`
+        : `rgba(148,163,184,${opacity})`;
+
+      const arrowScale = isSemantic
+        ? 0.5 + strength * 1.15
+        : 0.45 + strength * 0.9;
+
+      return {
+        from: edge.source_id,
+        to: edge.target_id,
+        width,
+        color: {
+          color,
+          highlight: color,
+          hover: color,
+          inherit: false,
+        },
+        smooth: {
+          enabled: true,
+          type: "dynamic",
+          roundness: isSemantic ? 0.2 : 0.14,
+        },
+        selectionWidth: width + 1,
+        hoverWidth: width + 0.5,
+        arrows: {
+          to: {
+            enabled: true,
+            scaleFactor: arrowScale,
+            type: "arrow",
+          },
+        },
+        dashes: false,
+        physics: false,
+        label: "",
+      };
+    }
+
+    function draw(rawData) {
+      frozen = false;
+
+      if (network) {
+        network.destroy();
+        network = null;
+      }
+
+      const nodes = new vis.DataSet(computeNodeMetrics(rawData.nodes, rawData.edges));
+      const edges = new vis.DataSet(rawData.edges.map(computeEdgeStyle));
+
+      const data = { nodes, edges };
+
+      const options = {
+        autoResize: true,
+        layout: {
+          improvedLayout: true,
+          randomSeed: 19,
+        },
+        nodes: {
+          scaling: {
+            min: 18,
+            max: 46,
+          },
+        },
+        edges: {
+          smooth: true,
+        },
+        physics: {
+          enabled: true,
+          stabilization: {
+            enabled: true,
+            iterations: 1200,
+            updateInterval: 25,
+            fit: true,
+          },
+          solver: "forceAtlas2Based",
+          forceAtlas2Based: {
+            gravitationalConstant: -65,
+            centralGravity: 0.008,
+            springLength: 180,
+            springConstant: 0.06,
+            damping: 0.72,
+            avoidOverlap: 1.1,
+          },
+          maxVelocity: 20,
+          minVelocity: 0.2,
+          timestep: 0.4,
+        },
+        interaction: {
+          hover: true,
+          multiselect: false,
+          tooltipDelay: 100,
+          hideEdgesOnDrag: true,
+          navigationButtons: true,
+          keyboard: {
+            enabled: true,
+            bindToWindow: false,
+          },
+          zoomView: true,
+          dragView: true,
+        },
+      };
+
+      network = new vis.Network(els.graph, data, options);
+      setStatus("Stabilizing layout...");
+
+      network.once("stabilizationIterationsDone", () => {
+        network.setOptions({
+          physics: false,
+        });
+        frozen = true;
+        setStatus("Layout frozen");
+        network.fit({
+          animation: {
+            duration: 500,
+            easingFunction: "easeInOutQuad",
+          },
+        });
+      });
+
+      network.on("click", (params) => {
+        if (!params.nodes.length) {
+          els.details.style.display = "none";
+          return;
+        }
+
+        const node = nodes.get(params.nodes[0]);
+        if (!node || !node.data) return;
+
+        showDetails(node.data);
+      });
+
+      network.on("doubleClick", (params) => {
+        if (params.nodes.length) {
+          network.focus(params.nodes[0], {
+            scale: 1.1,
+            animation: {
+              duration: 400,
+              easingFunction: "easeInOutQuad",
+            },
+          });
+        }
+      });
+
+      network.on("dragStart", () => {
+        setStatus(frozen ? "Dragging view" : "Adjusting layout...");
+      });
+
+      network.on("dragEnd", () => {
+        setStatus(frozen ? "Layout frozen" : "Stabilizing layout...");
+      });
+    }
+
+    function showDetails(data) {
+      els.nodeName.textContent = data.name || "Unnamed node";
+      els.nodeTypeBadge.textContent = (data.type || "unknown").toUpperCase();
+      els.nodePath.textContent = data.path || "—";
+      els.nodeSignature.textContent = data.signature || "—";
+      els.details.style.display = "block";
+    }
+
+    els.loadBtn.addEventListener("click", setPath);
+    els.refreshBtn.addEventListener("click", fetchData);
+    els.fitBtn.addEventListener("click", () => {
+      if (!network) return;
+      network.fit({
+        animation: {
+          duration: 450,
+          easingFunction: "easeInOutQuad",
+        },
+      });
+    });
+
+    els.projectPath.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        setPath();
+      }
+    });
+
+    fetchData();
+  </script>
+</body>
+</html>
